@@ -98,7 +98,23 @@ def test_archive_includes_detailed_analysis_and_inline_images(tmp_path):
     content = archive_path(tmp_path, article["published_at"]).read_text(encoding="utf-8")
     assert "**핵심 내용:**" in content
     assert "**기술 해설:**" in content
-    assert "![Palantir 이미지 1](https://miro.medium.com/diagram.png)" in content
+    assert "![Method](https://miro.medium.com/diagram.png)" in content
+    assert "Palantir가 제시한 이미지" not in content
+
+
+def test_legacy_images_are_spread_between_summary_sentences():
+    article = sample_article()
+    article["analysis"]["summary"] = "첫 번째 설명입니다. 두 번째 설명입니다. 세 번째 설명입니다. 네 번째 설명입니다."
+    article["inline_images"] = [
+        {"url": f"https://miro.medium.com/{index}.png", "section": f"Section {index}"}
+        for index in range(6)
+    ]
+
+    content = render_article(article, "2026-10-29")
+    assert content.index("첫 번째 설명입니다.") < content.index("/0.png") < content.index("두 번째 설명입니다.")
+    assert content.index("세 번째 설명입니다.") < content.index("/3.png") < content.index("네 번째 설명입니다.")
+    assert content.count("![Section ") == 4
+    assert "Palantir가 제시한 이미지" not in content
 
 
 def test_archive_places_newsletter_image_in_matching_section(tmp_path):

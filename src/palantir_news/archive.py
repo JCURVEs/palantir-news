@@ -101,6 +101,31 @@ def _image_placements(newsletter: dict[str, Any], images: list[dict[str, str]]) 
     return placements
 
 
+def _summary_paragraphs(summary: str) -> list[str]:
+    return [part.strip() for part in re.split(r"(?<=[.!?])\s+", summary.strip()) if part.strip()]
+
+
+def _legacy_image_placements(
+    paragraphs: list[str], images: list[dict[str, str]], cover_url: str,
+) -> dict[int, dict[str, str]]:
+    """Spread representative source images through short legacy summaries."""
+    unique = []
+    seen = {cover_url} if cover_url else set()
+    for image in images:
+        url = str(image.get("url") or "")
+        if url and url not in seen:
+            unique.append(image)
+            seen.add(url)
+    count = min(len(paragraphs), len(unique), 4)
+    if not count:
+        return {}
+    return {
+        min(len(paragraphs) - 1, (slot * 2 + 1) * len(paragraphs) // (count * 2)):
+        unique[min(len(unique) - 1, (slot * 2 + 1) * len(unique) // (count * 2))]
+        for slot in range(count)
+    }
+
+
 def render_article(article: dict[str, Any], collected_on: str) -> str:
     analysis = article["analysis"]
     newsletter = analysis.get("newsletter")
@@ -144,7 +169,19 @@ def render_article(article: dict[str, Any], collected_on: str) -> str:
             closing = " ".join(part for part in closing if isinstance(part, str))
         lines.extend(["### 정리하면", "", mark_highlights(closing, highlights, bold_terms), ""])
     else:
-        lines.extend(["**요약:**  ", str(analysis["summary"]), ""])
+        if article.get("image_url"):
+            lines.extend([f"![Palantir 대표 이미지]({article['image_url']})", ""])
+        lines.extend(["**요약:**", ""])
+        paragraphs = _summary_paragraphs(str(analysis["summary"]))
+        placements = _legacy_image_placements(paragraphs, images, str(article.get("image_url") or ""))
+        for index, paragraph in enumerate(paragraphs):
+            lines.extend([paragraph, ""])
+            image = placements.get(index)
+            if image:
+                label = _media_label(image.get("caption") or image.get("section") or analysis["title_ko"])
+                lines.extend([f"![{label}]({image['url']})", ""])
+                if image.get("caption"):
+                    lines.extend([f"*{_media_label(image['caption'])}*", ""])
         if analysis.get("key_points"):
             lines.extend(["**핵심 내용:**", ""])
             lines.extend(f"- {point}" for point in analysis["key_points"])
@@ -158,14 +195,6 @@ def render_article(article: dict[str, Any], collected_on: str) -> str:
     ])
     if not newsletter:
         lines.extend([f"**Palantir 제목:** {article['title']}", ""])
-        if article.get("image_url"):
-            lines.extend([f"![Palantir 대표 이미지]({article['image_url']})", ""])
-        if images:
-            lines.extend(["**Palantir가 제시한 이미지:**", ""])
-        for index, image in enumerate(images):
-            lines.extend([f"![Palantir 이미지 {index + 1}]({image['url']})", ""])
-            if image.get("caption"):
-                lines.extend([image["caption"], ""])
     return "\n".join(lines)
 
 
