@@ -84,12 +84,17 @@ def test_newsletter_requires_substance_and_known_source_heading():
                 {"heading": "업무 앱에서 정의를 재사용", "source_heading": "", "paragraphs": [paragraph]},
             ],
             "closing": paragraph,
+            "insight": "데이터 정의를 여러 애플리케이션이 공유하면 업무 해석의 차이를 줄일 수 있습니다.",
         },
     }
     with pytest.raises(ValueError, match="Highlights"):
         validate_analysis(article, result)
     result["newsletter"]["highlights"][1] = "여러 애플리케이션이 같은 객체 정의를 재사용해 해석 작업을 줄입니다."
     validate_analysis(article, result)
+    result["newsletter"]["insight"] = "이 사례는 데이터 정의를 연결합니다. 현장 결과도 확인해야 합니다."
+    with pytest.raises(ValueError, match="insight sentence"):
+        validate_analysis(article, result)
+    result["newsletter"]["insight"] = "데이터 정의를 여러 애플리케이션이 공유하면 업무 해석의 차이를 줄일 수 있습니다."
     result["newsletter"]["sections"][0]["source_heading"] = "Invented"
     with pytest.raises(ValueError, match="unknown source heading"):
         validate_analysis(article, result)

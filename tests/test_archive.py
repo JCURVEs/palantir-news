@@ -140,13 +140,16 @@ def test_archive_places_newsletter_image_in_matching_section(tmp_path):
         "lead": ["도입 첫 문단입니다.", "도입 둘째 문단입니다."],
         "sections": [{"heading": "계좌와 거래를 연결하는 방법", "source_heading": "Method", "paragraphs": ["구현 설명입니다."]}],
         "closing": "확인된 의미와 한계입니다.",
+        "insight": "계좌와 거래를 같은 기준으로 연결해야 판단의 일관성을 확보할 수 있습니다.",
     }
     rebuild_archives([article], tmp_path)
     content = archive_path(tmp_path, article["published_at"]).read_text(encoding="utf-8")
     heading = content.index("### 계좌와 거래를 연결하는 방법")
     image = content.index("![계좌와 거래를 연결하는 방법](https://miro.medium.com/diagram.png)")
-    closing = content.index("### 정리하면")
+    closing = content.index("### 핵심 인사이트")
     assert heading < image < closing
+    assert "계좌와 거래를 같은 기준으로 연결해야 판단의 일관성을 확보할 수 있습니다." in content
+    assert "확인된 의미와 한계입니다." not in content
     assert content.count("https://miro.medium.com/diagram.png") == 1
 
 
@@ -169,7 +172,7 @@ def test_newsletter_images_follow_relevant_paragraphs_without_gallery():
 
     content = render_article(article, "2026-10-29")
     assert content.index("video 입력을 분석합니다.") < content.index("video.png") < content.index("검증 결과를 review합니다.")
-    assert content.index("검증 결과를 review합니다.") < content.index("review.png") < content.index("### 정리하면")
+    assert content.index("검증 결과를 review합니다.") < content.index("review.png") < content.index("### 핵심 인사이트")
     assert "extra.png" not in content
     assert "Palantir가 함께 제시한 자료" not in content
 
@@ -207,7 +210,7 @@ def test_linked_product_media_appears_beside_matching_section():
         "source_title": "Security Forge", "section": "Security Forge의 검토 과정",
     }]
     content = render_article(article, "2026-10-29")
-    assert content.index("### Security Forge의 검토 과정") < content.index("![Security Forge Graphic]") < content.index("### 정리하면")
+    assert content.index("### Security Forge의 검토 과정") < content.index("![Security Forge Graphic]") < content.index("### 핵심 인사이트")
     assert "[Security Forge](https://www.palantir.com/security-forge/)" in content
 
 
