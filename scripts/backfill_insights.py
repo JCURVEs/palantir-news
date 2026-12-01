@@ -50,7 +50,7 @@ def validate(articles: list[dict], result: dict) -> dict[str, str]:
         if not isinstance(insight, str):
             raise ValueError("Insight must be a sentence")
         insight = insight.strip()
-        if not 30 <= len(insight) <= 130 or "\n" in insight or not insight.endswith((".", "?", "!")):
+        if not 25 <= len(insight) <= 60 or "\n" in insight or not insight.endswith((".", "?", "!")):
             raise ValueError("Insight must be one concise line")
         if len(re.split(r"(?<=[.!?])\s+", insight)) != 1 or any(term in insight for term in ("원문", "이 글은", "이 기사는")):
             raise ValueError("Insight is not a reader-facing sentence")
@@ -71,7 +71,7 @@ def generate(client: OpenAI, model: str, articles: list[dict]) -> dict[str, str]
         "Use only the supplied title, summary and closing as factual evidence. "
         "Explain the specific mechanism or practical implication; do not merely repeat the title, "
         "use a generic lesson, or say 'this article'. No invented facts, outcomes, numbers or quotes. "
-        "Each insight must be 30-130 Korean characters, one sentence ending in a period. "
+        "Each insight must be 25-60 Korean characters, one sentence ending in a period. "
         "Return JSON only: {articles:[{id,insight}]}.\n"
         + json.dumps(payload(articles), ensure_ascii=False)
     )

@@ -146,9 +146,9 @@ def test_archive_places_newsletter_image_in_matching_section(tmp_path):
     content = archive_path(tmp_path, article["published_at"]).read_text(encoding="utf-8")
     heading = content.index("### 계좌와 거래를 연결하는 방법")
     image = content.index("![계좌와 거래를 연결하는 방법](https://miro.medium.com/diagram.png)")
-    closing = content.index("### 핵심 인사이트")
+    closing = content.index("### 계좌와 거래를 같은 기준으로 연결해야 판단의 일관성을 확보할 수 있습니다.")
     assert heading < image < closing
-    assert "계좌와 거래를 같은 기준으로 연결해야 판단의 일관성을 확보할 수 있습니다." in content
+    assert "### 핵심 인사이트" not in content
     assert "확인된 의미와 한계입니다." not in content
     assert content.count("https://miro.medium.com/diagram.png") == 1
 
@@ -172,7 +172,7 @@ def test_newsletter_images_follow_relevant_paragraphs_without_gallery():
 
     content = render_article(article, "2026-10-29")
     assert content.index("video 입력을 분석합니다.") < content.index("video.png") < content.index("검증 결과를 review합니다.")
-    assert content.index("검증 결과를 review합니다.") < content.index("review.png") < content.index("### 핵심 인사이트")
+    assert content.index("검증 결과를 review합니다.") < content.index("review.png") < content.index("### 적용 범위를 정리합니다.")
     assert "extra.png" not in content
     assert "Palantir가 함께 제시한 자료" not in content
 
@@ -210,7 +210,7 @@ def test_linked_product_media_appears_beside_matching_section():
         "source_title": "Security Forge", "section": "Security Forge의 검토 과정",
     }]
     content = render_article(article, "2026-10-29")
-    assert content.index("### Security Forge의 검토 과정") < content.index("![Security Forge Graphic]") < content.index("### 핵심 인사이트")
+    assert content.index("### Security Forge의 검토 과정") < content.index("![Security Forge Graphic]") < content.index("### 확인된 범위만 정리합니다.")
     assert "[Security Forge](https://www.palantir.com/security-forge/)" in content
 
 
@@ -220,7 +220,7 @@ def test_curated_editorial_is_stored_in_public_index(tmp_path):
     directory = tmp_path / "editorials"
     directory.mkdir()
     (directory / f"{article['id']}.json").write_text(
-        '{"title":"검수한 제목","sections":[{"heading":"구체적 내용"}]}', encoding="utf-8"
+        '{"title":"검수한 제목","sections":[{"heading":"구체적 내용"}],"insight":"업무 객체를 공유하면 여러 앱의 판단 기준을 맞출 수 있습니다."}', encoding="utf-8"
     )
     records = {article["id"]: article}
     assert apply_editorial_overrides(records, directory) == 1
@@ -231,6 +231,19 @@ def test_curated_editorial_is_stored_in_public_index(tmp_path):
     path = tmp_path / "articles.jsonl"
     save_index(path, records)
     assert load_index(path)[article["id"]]["analysis"]["newsletter"]["title"] == "검수한 제목"
+
+
+def test_curated_editorial_keeps_existing_insight_when_file_omits_it(tmp_path):
+    article = sample_article()
+    article["analysis"]["newsletter"] = {"insight": "업무 객체를 공유하면 여러 앱의 판단 기준을 맞출 수 있습니다."}
+    directory = tmp_path / "editorials"
+    directory.mkdir()
+    (directory / f"{article['id']}.json").write_text(
+        '{"title":"검수한 제목","sections":[{"heading":"구체적 내용"}]}', encoding="utf-8"
+    )
+
+    assert apply_editorial_overrides({article["id"]: article}, directory) == 1
+    assert article["analysis"]["newsletter"]["insight"] == "업무 객체를 공유하면 여러 앱의 판단 기준을 맞출 수 있습니다."
 
 
 def test_reviewed_articles_match_their_archives():

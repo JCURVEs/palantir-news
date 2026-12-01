@@ -169,7 +169,7 @@ def render_article(article: dict[str, Any], collected_on: str) -> str:
         if isinstance(closing, list):
             closing = " ".join(part for part in closing if isinstance(part, str))
         insight = newsletter.get("insight") or closing
-        lines.extend(["### 핵심 인사이트", "", mark_highlights(insight, highlights, bold_terms), ""])
+        lines.extend([f"### {mark_highlights(insight, highlights, bold_terms)}", ""])
     else:
         if article.get("image_url"):
             lines.extend([f"![Palantir 대표 이미지]({article['image_url']})", ""])

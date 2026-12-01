@@ -105,7 +105,7 @@ def validate_analysis(article: dict[str, Any], result: dict[str, Any]) -> None:
         if not isinstance(newsletter.get("closing"), str) or len(newsletter["closing"].strip()) < 40:
             raise ValueError("Newsletter needs a grounded closing paragraph")
         insight = newsletter.get("insight")
-        if not isinstance(insight, str) or not 30 <= len(insight.strip()) <= 130 or len(re.split(r"(?<=[.!?])\s+", insight.strip())) != 1 or not insight.strip().endswith((".", "?", "!")):
+        if not isinstance(insight, str) or not 25 <= len(insight.strip()) <= 60 or len(re.split(r"(?<=[.!?])\s+", insight.strip())) != 1 or not insight.strip().endswith((".", "?", "!")):
             raise ValueError("Newsletter needs one concise insight sentence")
         highlights = newsletter.get("highlights")
         paragraphs = lead + [paragraph for section in sections for paragraph in section["paragraphs"]] + [newsletter["closing"]]
@@ -158,7 +158,7 @@ def build_prompt(article: dict[str, Any]) -> str:
 - 소제목에는 그 절에서 설명할 내용이 드러나야 한다. '핵심 기술', '의미와 전망' 같은 빈 제목을 피하라.
 - 기술 용어 옆에는 쉬운 풀이를 붙이고, 메커니즘과 Palantir가 소개한 사례를 문단으로 연결한다. 목록만 나열하지 마라.
 - 마무리는 검증된 의미와 아직 확인되지 않은 범위를 구분한다. 근거 없이 미래 성과를 예언하지 마라.
-- 마지막 핵심 인사이트는 글마다 다른, 구체적이고 근거 있는 한 문장(30~130자)으로 쓴다. 기사 내용의 작동 방식이나 실무적 의미를 짚고, 일반적인 교훈이나 본문 재진술로 끝내지 마라. 한 문장만 쓰고 새 사실이나 숫자를 추가하지 마라.
+- 마지막 소제목은 글마다 다른, 구체적이고 근거 있는 한 문장(25~60자)으로 쓴다. 기사 내용의 작동 방식이나 실무적 의미를 짚고, 일반적인 교훈이나 본문 재진술로 끝내지 마라. 한 문장만 쓰고 새 사실이나 숫자를 추가하지 마라.
 - 본문에서 노란색으로 강조할 핵심 문장 2~3개를 고른다. 별도의 상단 강조 목록은 만들지 않는다. 반드시 네가 쓴 도입·본문·마무리에 이미 등장한 완전한 문장을 글자 하나 바꾸지 말고 그대로 복사하라. 새로운 주장을 추가하지 마라.
 - 노란색 문장과 겹치지 않는 제품명·기술명·구현 개념 3~6개를 bold_terms로 고른다. 도입·본문·마무리에 실제 등장하는 짧은 표현을 글자 하나 바꾸지 말고 복사하라. 너무 일반적인 단어는 피하라.
 - Palantir 글이 인터뷰가 아니면 문답, 직접 인용, 가상의 인물을 만들지 마라. 글을 길게 번역하거나 베끼지 말고 독자적인 한국어 해설로 재구성하라.
@@ -184,7 +184,7 @@ JSON 객체 하나만 반환하라:
       {{"heading": "내용이 드러나는 구체적 소제목", "source_heading": "제공된 소제목과 일치하는 값 또는 빈 문자열", "paragraphs": ["Palantir 발표에 근거한 2~3문장", "작동 방식이나 사례를 풀어주는 2~3문장"]}}
     ],
     "closing": "확인된 의미와 남은 한계를 구분하는 2~3문장",
-    "insight": "이 글만의 핵심 인사이트를 구체적으로 담은 한 문장"
+    "insight": "이 글만의 결론을 구체적으로 담은 25~60자의 한 문장 소제목"
   }},
   "easy_explainer": "Palantir가 소개한 사례를 바탕으로 비전문가도 이해할 수 있게 쓴 1~2문장",
   "category": "{('|'.join(CATEGORIES))} 중 하나",

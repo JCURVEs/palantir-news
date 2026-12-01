@@ -123,6 +123,10 @@ def apply_editorial_overrides(records: dict[str, dict[str, Any]], directory: Pat
         newsletter = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(newsletter, dict) or not newsletter.get("title") or not newsletter.get("sections"):
             raise ValueError(f"Editorial is incomplete: {path.name}")
+        if not newsletter.get("insight"):
+            newsletter["insight"] = ((article["analysis"].get("newsletter") or {}).get("insight"))
+        if not newsletter.get("insight"):
+            raise ValueError(f"Editorial is missing its closing insight: {path.name}")
         article["analysis"]["newsletter"] = newsletter
         article["newsletter_source"] = "curated"
         applied += 1
