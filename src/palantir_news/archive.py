@@ -54,6 +54,53 @@ def _append_product_media(lines: list[str], media: list[dict[str, str]]) -> None
             lines.extend([f"[제품 영상: {label}]({item['url']})", ""])
 
 
+_MEDIA_STOPWORDS = {
+    "about", "and", "building", "data", "for", "foundry", "from",
+    "how", "image", "palantir", "technology", "the", "this", "using",
+    "what", "with", "your",
+}
+
+
+def _media_tokens(value: str) -> set[str]:
+    return {
+        token for token in re.findall(r"[a-z][a-z0-9-]{3,}", value.casefold())
+        if token not in _MEDIA_STOPWORDS
+    }
+
+
+def _image_placements(newsletter: dict[str, Any], images: list[dict[str, str]]) -> dict[tuple[int, int], dict[str, str]]:
+    """Place only images with a source-heading or specific term match."""
+    sections = newsletter.get("sections") or []
+    candidates: list[list[dict[str, str]]] = [[] for _ in sections]
+    for image in images:
+        label = str(image.get("section") or "")
+        tokens = _media_tokens(" ".join((label, str(image.get("caption") or ""))))
+        scores = []
+        for section in sections:
+            source_heading = str(section.get("source_heading") or "")
+            text = " ".join((str(section.get("heading") or ""), *(section.get("paragraphs") or [])))
+            exact = bool(label and source_heading and label.casefold() == source_heading.casefold())
+            scores.append(100 if exact else len(tokens & _media_tokens(text)))
+        if scores and max(scores) > 0:
+            candidates[scores.index(max(scores))].append(image)
+
+    placements = {}
+    for section_index, section in enumerate(sections):
+        paragraphs = section.get("paragraphs") or []
+        available = set(range(len(paragraphs)))
+        for image in candidates[section_index]:
+            if not available:
+                break
+            tokens = _media_tokens(" ".join((str(image.get("section") or ""), str(image.get("caption") or ""))))
+            paragraph_index = max(
+                sorted(available),
+                key=lambda index: len(tokens & _media_tokens(str(paragraphs[index]))),
+            )
+            placements[section_index, paragraph_index] = image
+            available.remove(paragraph_index)
+    return placements
+
+
 def render_article(article: dict[str, Any], collected_on: str) -> str:
     analysis = article["analysis"]
     newsletter = analysis.get("newsletter")
@@ -67,7 +114,6 @@ def render_article(article: dict[str, Any], collected_on: str) -> str:
         f"**수집일:** {collected_on}",
         "",
     ]
-    used_images: set[int] = set()
     images = article.get("inline_images") or []
     product_media = article.get("related_media") or []
     if newsletter:
@@ -78,27 +124,21 @@ def render_article(article: dict[str, Any], collected_on: str) -> str:
             lines.extend([mark_highlights(paragraph, highlights, bold_terms), ""])
         if article.get("image_url"):
             lines.extend([f"![Palantir 대표 이미지]({article['image_url']})", ""])
-        for section in newsletter["sections"]:
+        placements = _image_placements(newsletter, images)
+        for section_index, section in enumerate(newsletter["sections"]):
             lines.extend([f"### {section['heading']}", ""])
-            for paragraph in section["paragraphs"]:
+            matched_product = [item for item in product_media if item.get("section") == section["heading"]]
+            product_index = 0
+            for paragraph_index, paragraph in enumerate(section["paragraphs"]):
                 lines.extend([mark_highlights(paragraph, highlights, bold_terms), ""])
-            for index, image in enumerate(images):
-                if index in used_images or not section.get("source_heading") or image.get("section") != section["source_heading"]:
-                    continue
-                lines.extend([f"![Palantir 이미지 {index + 1}]({image['url']})", ""])
-                if image.get("caption"):
-                    lines.extend([image["caption"], ""])
-                used_images.add(index)
-            _append_product_media(lines, [item for item in product_media if item.get("section") == section["heading"]])
-        for index, image in enumerate(images):
-            if index not in used_images:
-                lines.extend([f"![Palantir 이미지 {index + 1}]({image['url']})", ""])
-                if image.get("caption"):
-                    lines.extend([image["caption"], ""])
-        unmatched_media = [item for item in product_media if item.get("section") not in {section["heading"] for section in newsletter["sections"]}]
-        if unmatched_media:
-            lines.extend(["### 연관 제품 자료", ""])
-            _append_product_media(lines, unmatched_media)
+                image = placements.get((section_index, paragraph_index))
+                if image:
+                    lines.extend([f"![{_media_label(image.get('caption') or section['heading'])}]({image['url']})", ""])
+                    if image.get("caption"):
+                        lines.extend([image["caption"], ""])
+                elif product_index < len(matched_product):
+                    _append_product_media(lines, [matched_product[product_index]])
+                    product_index += 1
         closing = newsletter["closing"]
         if isinstance(closing, list):
             closing = " ".join(part for part in closing if isinstance(part, str))

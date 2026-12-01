@@ -113,10 +113,34 @@ def test_archive_places_newsletter_image_in_matching_section(tmp_path):
     rebuild_archives([article], tmp_path)
     content = archive_path(tmp_path, article["published_at"]).read_text(encoding="utf-8")
     heading = content.index("### 계좌와 거래를 연결하는 방법")
-    image = content.index("![Palantir 이미지 1](https://miro.medium.com/diagram.png)")
+    image = content.index("![계좌와 거래를 연결하는 방법](https://miro.medium.com/diagram.png)")
     closing = content.index("### 정리하면")
     assert heading < image < closing
-    assert content.count("![Palantir 이미지 1]") == 1
+    assert content.count("https://miro.medium.com/diagram.png") == 1
+
+
+def test_newsletter_images_follow_relevant_paragraphs_without_gallery():
+    article = sample_article()
+    article["analysis"]["newsletter"] = {
+        "dek": "기술 구현을 단계별로 설명합니다.",
+        "lead": ["도입입니다."],
+        "sections": [{
+            "heading": "영상 입력과 검증 단계", "source_heading": "Method",
+            "paragraphs": ["video 입력을 분석합니다.", "검증 결과를 review합니다."],
+        }],
+        "closing": "적용 범위를 정리합니다.",
+    }
+    article["inline_images"] = [
+        {"url": "https://miro.medium.com/video.png", "section": "Method", "caption": "video"},
+        {"url": "https://miro.medium.com/review.png", "section": "Method", "caption": "review"},
+        {"url": "https://miro.medium.com/extra.png", "section": "Unrelated", "caption": "unrelated"},
+    ]
+
+    content = render_article(article, "2026-10-29")
+    assert content.index("video 입력을 분석합니다.") < content.index("video.png") < content.index("검증 결과를 review합니다.")
+    assert content.index("검증 결과를 review합니다.") < content.index("review.png") < content.index("### 정리하면")
+    assert "extra.png" not in content
+    assert "Palantir가 함께 제시한 자료" not in content
 
 
 def test_newsletter_archive_matches_site_content_without_top_highlights(tmp_path):
