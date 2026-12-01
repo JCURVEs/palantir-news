@@ -91,7 +91,7 @@ def _image_placements(newsletter: dict[str, Any], images: list[dict[str, str]]) 
         for image in candidates[section_index]:
             if not available:
                 break
-            tokens = _media_tokens(" ".join((str(image.get("section") or ""), str(image.get("caption") or ""))))
+            tokens = _media_tokens(str(image.get("caption") or ""))
             paragraph_index = max(
                 sorted(available),
                 key=lambda index: len(tokens & _media_tokens(str(paragraphs[index]))),
