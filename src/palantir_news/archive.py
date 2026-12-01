@@ -106,24 +106,25 @@ def _summary_paragraphs(summary: str) -> list[str]:
 
 
 def _legacy_image_placements(
-    paragraphs: list[str], images: list[dict[str, str]], cover_url: str,
+    article: dict[str, Any], paragraphs: list[str], images: list[dict[str, str]],
 ) -> dict[int, dict[str, str]]:
-    """Spread representative source images through short legacy summaries."""
-    unique = []
-    seen = {cover_url} if cover_url else set()
-    for image in images:
+    """Use reviewed sentence-to-image indices; never infer a match from order alone."""
+    placed = {}
+    used_urls = {str(article.get("image_url") or "")}
+    for match in article.get("legacy_image_placements") or []:
+        image_index = match.get("image_index")
+        paragraph_index = match.get("paragraph_index")
+        if not isinstance(image_index, int) or not isinstance(paragraph_index, int):
+            continue
+        if not 0 <= image_index < len(images) or not 0 <= paragraph_index < len(paragraphs):
+            continue
+        image = images[image_index]
         url = str(image.get("url") or "")
-        if url and url not in seen:
-            unique.append(image)
-            seen.add(url)
-    count = min(len(paragraphs), len(unique), 4)
-    if not count:
-        return {}
-    return {
-        min(len(paragraphs) - 1, (slot * 2 + 1) * len(paragraphs) // (count * 2)):
-        unique[min(len(unique) - 1, (slot * 2 + 1) * len(unique) // (count * 2))]
-        for slot in range(count)
-    }
+        if not url or url in used_urls or paragraph_index in placed:
+            continue
+        placed[paragraph_index] = image
+        used_urls.add(url)
+    return placed
 
 
 def render_article(article: dict[str, Any], collected_on: str) -> str:
@@ -173,7 +174,7 @@ def render_article(article: dict[str, Any], collected_on: str) -> str:
             lines.extend([f"![Palantir 대표 이미지]({article['image_url']})", ""])
         lines.extend(["**요약:**", ""])
         paragraphs = _summary_paragraphs(str(analysis["summary"]))
-        placements = _legacy_image_placements(paragraphs, images, str(article.get("image_url") or ""))
+        placements = _legacy_image_placements(article, paragraphs, images)
         for index, paragraph in enumerate(paragraphs):
             lines.extend([paragraph, ""])
             image = placements.get(index)
@@ -188,7 +189,7 @@ def render_article(article: dict[str, Any], collected_on: str) -> str:
             lines.append("")
         if analysis.get("technical_detail"):
             lines.extend(["**기술 해설:**  ", str(analysis["technical_detail"]), ""])
-        lines.extend(["**쉬운설명:**  ", str(analysis["easy_explainer"]), ""])
+        lines.extend(["**쉬운설명:**", "", str(analysis["easy_explainer"]), ""])
     lines.extend([
         f"**출처:** {article['url']}",
         "",

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from palantir_news.archive import archive_path, mark_highlights, rebuild_archives, render_article
+from palantir_news.archive import _summary_paragraphs, archive_path, mark_highlights, rebuild_archives, render_article
 from palantir_news.cli import apply_editorial_overrides, enrich_media, load_index, save_index, write_catalog
 
 
@@ -94,6 +94,7 @@ def test_archive_includes_detailed_analysis_and_inline_images(tmp_path):
     article["analysis"]["key_points"] = ["데이터 흐름을 구체적으로 설명합니다."]
     article["analysis"]["technical_detail"] = "기술 흐름의 세부 단계입니다."
     article["inline_images"] = [{"url": "https://miro.medium.com/diagram.png", "caption": "", "section": "Method"}]
+    article["legacy_image_placements"] = [{"image_index": 0, "paragraph_index": 0}]
     rebuild_archives([article], tmp_path)
     content = archive_path(tmp_path, article["published_at"]).read_text(encoding="utf-8")
     assert "**핵심 내용:**" in content
@@ -109,12 +110,26 @@ def test_legacy_images_are_spread_between_summary_sentences():
         {"url": f"https://miro.medium.com/{index}.png", "section": f"Section {index}"}
         for index in range(6)
     ]
+    article["legacy_image_placements"] = [
+        {"image_index": 0, "paragraph_index": 0},
+        {"image_index": 2, "paragraph_index": 1},
+        {"image_index": 3, "paragraph_index": 2},
+        {"image_index": 5, "paragraph_index": 3},
+    ]
 
     content = render_article(article, "2026-10-29")
     assert content.index("첫 번째 설명입니다.") < content.index("/0.png") < content.index("두 번째 설명입니다.")
     assert content.index("세 번째 설명입니다.") < content.index("/3.png") < content.index("네 번째 설명입니다.")
     assert content.count("![Section ") == 4
     assert "Palantir가 제시한 이미지" not in content
+
+
+def test_legacy_image_without_verified_placement_is_not_attached():
+    article = sample_article()
+    article["inline_images"] = [{"url": "https://miro.medium.com/unmatched.png", "section": "Other topic"}]
+
+    content = render_article(article, "2026-10-29")
+    assert "unmatched.png" not in content
 
 
 def test_archive_places_newsletter_image_in_matching_section(tmp_path):
@@ -233,7 +248,7 @@ def test_reviewed_articles_match_their_archives():
             assert analysis["newsletter"]["dek"] in archived
             assert analysis["newsletter"]["sections"][0]["heading"] in archived
         else:
-            assert analysis["summary"] in archived
+            assert all(part in archived for part in _summary_paragraphs(analysis["summary"]))
             assert analysis["easy_explainer"] in archived
 
     assert "고장 나기 전에 문제를 예측" not in records["4c644e36b6fc"]["analysis"]["easy_explainer"]
