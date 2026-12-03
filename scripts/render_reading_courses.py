@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE = "https://palantir-news-jcurves.ysinter.chatgpt.site"
+SITE = "https://jcurves.github.io/palantir-news"
 
 
 def main() -> None:
@@ -41,7 +41,7 @@ def main() -> None:
                 or article["title"]
             ).replace("[", "\\[").replace("]", "\\]")
             lines.extend([
-                f"{number}. [{title_ko}]({SITE}/article.html?id={article['id']})",
+                f"{number}. [{title_ko}]({SITE}/articles/{article['id']}/)",
                 f"   {step['why']} ([Palantir 발표]({article['url']}), {str(article['published_at'])[:10]})",
             ])
         lines.append("")

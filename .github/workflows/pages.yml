@@ -1,0 +1,47 @@
+name: Publish Palantir News
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'data/**', 'scripts/build_site.py', 'src/palantir_news/archive.py', 'pyproject.toml', '.github/workflows/pages.yml']
+  workflow_run:
+    workflows: ['Update Palantir News']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: palantir-news-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -e . pytest
+      - run: pytest -q
+      - name: Build complete Korean article pages
+        run: python -m scripts.build_site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
