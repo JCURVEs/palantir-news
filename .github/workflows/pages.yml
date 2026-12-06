@@ -3,7 +3,7 @@ name: Publish Palantir News
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'data/**', 'scripts/build_site.py', 'src/palantir_news/archive.py', 'pyproject.toml', '.github/workflows/pages.yml']
+    paths: ['site/**', 'data/**', 'scripts/build_site.py', 'scripts/wait_for_pages_artifact.py', 'src/palantir_news/archive.py', 'pyproject.toml', '.github/workflows/pages.yml']
   workflow_run:
     workflows: ['Update Palantir News']
     types: [completed]
@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -25,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.retry_deployment.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,8 +41,22 @@ jobs:
         run: python -m scripts.build_site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
+        id: upload
         with:
           path: _site
+      - name: Wait for uploaded artifact visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        run: python scripts/wait_for_pages_artifact.py
       - name: Deploy GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Allow transient Pages metadata to settle
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+      - name: Retry GitHub Pages deployment once
+        id: retry_deployment
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
