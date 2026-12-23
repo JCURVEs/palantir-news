@@ -1,6 +1,37 @@
 import pytest
+import json
+from types import SimpleNamespace
 
 from palantir_news.summarizer import build_prompt, normalize_newsletter, validate_analysis
+
+
+def test_summarize_repairs_only_rejected_insight_once(monkeypatch):
+    from palantir_news import summarizer
+    paragraph = "Palantir는 여러 시스템의 데이터를 연결해 공통 객체로 정리합니다. 운영팀은 같은 정의를 재사용해 업무별 해석 차이를 줄이고 검증 과정을 남깁니다."
+    result = {
+        "title_ko": "객체 정의 공유", "summary": paragraph, "easy_explainer": paragraph,
+        "category": "데이터 플랫폼", "importance": 6,
+        "newsletter": {"dek": "공통 객체를 활용해 여러 팀이 업무를 연결하는 방식입니다.",
+            "lead": [paragraph, paragraph], "sections": [
+                {"heading": "데이터의 의미를 공통 객체로 연결", "paragraphs": [paragraph]},
+                {"heading": "운영팀이 검증 이력을 공유하는 방식", "paragraphs": [paragraph]}],
+            "closing": paragraph, "insight": "검증하지 않은 긴 소제목입니다. " * 10},
+    }
+    fixed = "공통 객체 정의를 재사용하면 여러 팀의 업무 해석 차이를 줄일 수 있습니다."
+    calls = []
+
+    def create(**kwargs):
+        calls.append(kwargs)
+        payload = result if len(calls) == 1 else {"insight": fixed}
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(payload, ensure_ascii=False)))])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(summarizer, "OpenAI", lambda **kwargs: client)
+    actual = summarizer.summarize({"body": "Short source."}, api_key="test-key")
+    assert len(calls) == 2
+    assert actual["newsletter"]["insight"] == fixed
+    assert actual["newsletter"]["sections"] == result["newsletter"]["sections"]
+    assert calls[1]["max_tokens"] == 250
 
 
 def test_prompt_requests_concrete_mechanism_and_evidence():

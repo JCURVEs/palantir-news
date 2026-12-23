@@ -223,5 +223,21 @@ def summarize(article: dict[str, Any], api_key: str | None = None, model: str | 
     result["importance"] = max(1, min(10, int(result["importance"])))
     if isinstance(result.get("newsletter"), dict):
         normalize_newsletter(article, result["newsletter"])
-    validate_analysis(article, result)
+    try:
+        validate_analysis(article, result)
+    except ValueError as error:
+        if "concise insight sentence" not in str(error):
+            raise
+        # Repair only the rejected field; keep reviewed facts and tables intact.
+        repair = client.chat.completions.create(
+            model=model or os.getenv("GROQ_MODEL", DEFAULT_MODEL),
+            messages=[{"role": "user", "content": (
+                "아래 내용의 마지막 소제목만 한국어 한 문장으로 고쳐라. 공백 포함 30~45자, 마침표로 끝내라. "
+                "새 사실·숫자를 추가하지 말고 일반적인 교훈도 쓰지 마라. JSON {\"insight\":\"문장\"}만 반환하라.\n"
+                + json.dumps({"summary": result["summary"], "closing": result["newsletter"]["closing"]}, ensure_ascii=False)
+            )}],
+            response_format={"type": "json_object"}, temperature=0.1, max_tokens=250,
+        )
+        result["newsletter"]["insight"] = json.loads(repair.choices[0].message.content or "{}").get("insight", "")
+        validate_analysis(article, result)
     return result

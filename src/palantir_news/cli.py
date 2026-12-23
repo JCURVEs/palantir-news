@@ -306,11 +306,13 @@ def analyze_pending(
     pause_seconds: float,
     feed_bodies: dict[str, dict[str, Any]] | None = None,
     cache_root: Path | None = None,
-) -> None:
+) -> dict[str, int]:
+    updated = failed = attempted = 0
     for number, article in enumerate(pending, start=1):
         if number > 1 and pause_seconds > 0:
             time.sleep(pause_seconds)
         rate_limited = False
+        attempted += 1
         was_complete = article.get("analysis_status") == "complete"
         try:
             source = (feed_bodies or {}).get(article["id"])
@@ -345,12 +347,15 @@ def analyze_pending(
             article["analysis_version"] = ANALYSIS_VERSION
             article["analysis_status"] = "complete"
             article.pop("analysis_error", None)
+            updated += 1
         except RateLimitError:
+            failed += 1
             if not was_complete:
                 article["analysis_status"] = "pending"
             article.pop("analysis_error", None)
             rate_limited = True
         except Exception as exc:
+            failed += 1
             if not was_complete:
                 article["analysis_status"] = "failed"
             article["analysis_error"] = f"{type(exc).__name__}: {exc}"
@@ -363,6 +368,8 @@ def analyze_pending(
             print(f"::warning::Groq rate limit reached after {number - 1} articles; remaining posts will retry on the next run")
             break
         print(f"Analyzed {number}/{len(pending)} ({article['analysis_status']}): {article['title']}")
+    print(f"Analysis batch result: updated={updated}, failed={failed}, attempted={attempted}")
+    return {"updated": updated, "failed": failed, "attempted": attempted}
 
 
 def parse_args() -> argparse.Namespace:
@@ -466,8 +473,9 @@ def main() -> int:
         print(f"Linked product pages enriched: {enriched}; failures: {media_failures}")
 
     key = os.getenv("GROQ_API_KEY")
+    batch_result = None
     if not args.collect_only and not args.media_only and not args.linked_media_only and key:
-        analyze_pending(pending, records, index_path, key, args.analysis_pause_seconds, feed_bodies, root)
+        batch_result = analyze_pending(pending, records, index_path, key, args.analysis_pause_seconds, feed_bodies, root)
     elif not args.collect_only and not args.media_only and not args.linked_media_only and pending:
         print(f"GROQ_API_KEY is not configured; {len(pending)} articles remain pending")
 
@@ -480,6 +488,9 @@ def main() -> int:
         f"Indexed {len(records)} posts from {args.start_year}-{args.end_year}; "
         f"analyzed {complete}; newsletters {newsletters}/{len(records)}; archived {archived}; fetch failures {len(failures)}"
     )
+    if args.rewrite_only and pending and (not batch_result or batch_result["updated"] == 0):
+        print("::error::No existing article was rewritten; previous published content was preserved")
+        return 1
     return 0
 
 
