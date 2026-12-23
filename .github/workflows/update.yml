@@ -21,6 +21,11 @@ on:
       article_id:
         description: 'Optional Medium article ID to refresh one newsletter'
         required: false
+      rewrite_only:
+        description: 'Rewrite only already published articles using the latest editorial rules'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: palantir-news-update
@@ -46,6 +51,7 @@ jobs:
           ANALYSIS_LIMIT: ${{ github.event_name == 'push' && '1' || inputs.analysis_limit || '5' }}
           ARTICLE_ID: ${{ inputs.article_id || '' }}
           RADAR_RUN: ${{ github.event.schedule == '15 */3 * * *' }}
+          REWRITE_ONLY: ${{ inputs.rewrite_only || false }}
         run: |
           if ! [[ "$ANALYSIS_LIMIT" =~ ^[1-5]$ ]]; then
             echo "analysis_limit must be between 1 and 5" >&2
@@ -62,6 +68,9 @@ jobs:
               exit 1
             fi
             args+=(--article-id "$ARTICLE_ID")
+          fi
+          if [ "$REWRITE_ONLY" = "true" ]; then
+            args+=(--rewrite-only)
           fi
           palantir-news "${args[@]}"
       - name: Refresh reading courses

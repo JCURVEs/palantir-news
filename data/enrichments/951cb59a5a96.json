@@ -1,0 +1,61 @@
+{
+  "id": "951cb59a5a96",
+  "insight": "같은 Echo 직무도 파일럿 구현, 고객 조직 확산, 내부 제품 개발로 무게중심이 달라집니다.",
+  "note": "2022년 세 직원의 하루 사례이며 전사 표준 근무표가 아닙니다. 시간은 소개된 표기를 유지했습니다.",
+  "schedules": [
+    {
+      "source_id": "schedule-1",
+      "source_heading": "Daily Life as a Pilot Lead (CO)",
+      "heading": "Pilot Lead는 고객 피드백을 당일 구현에 연결합니다",
+      "title": "Pilot Lead의 하루",
+      "rows": [
+        ["09:00 AM", "목표·고객 요구 점검"],
+        ["10:00 AM", "팀 스탠드업"],
+        ["10:15 AM", "ERP·배송 불일치 파이프라인 개발"],
+        ["12:30 PM", "점심·동료 교류"],
+        ["01:30 PM", "고객 시연·피드백"],
+        ["02:30 PM", "다른 팀 동료와 교류"],
+        ["02:50 PM", "Foundry for Builders 활동"],
+        ["04:30 PM", "발표 준비·리허설·진행 공유"]
+      ]
+    },
+    {
+      "source_id": "schedule-2",
+      "source_heading": "Daily Life as an Enterprise Lead",
+      "heading": "Enterprise Lead는 고객 조직의 확산과 팀 성장을 챙깁니다",
+      "paragraphs": ["Enterprise Lead의 일정은 고객 조직의 Foundry 활용, 파트너십, 팀원 성장, 제품 기능 제안을 함께 다룹니다. 파일럿 구현과 다른 업무 구성이 드러납니다."],
+      "title": "Enterprise Lead의 하루",
+      "rows": [
+        ["08:00 AM", "아침·이메일"],
+        ["09:00 AM", "고객 디지털 조직과 활용 방식 준비"],
+        ["10:00 AM", "사전 영업·파트너십 논의"],
+        ["11:00 AM", "기술 팀원 성장 면담"],
+        ["11:30 AM", "유틸리티 기업 제휴 검토"],
+        ["12:15 PM", "신입 멘토링 점심"],
+        ["01:00 PM", "주간 회고·계획"],
+        ["02:00 PM", "제품 기능 제안서 작성"],
+        ["04:00 PM", "Foundry 확산 자료 작성"]
+      ]
+    },
+    {
+      "source_id": "schedule-3",
+      "source_heading": "Daily Life as an Internal Echo",
+      "heading": "Internal Echo는 여러 현장팀에 필요한 기능을 만듭니다",
+      "paragraphs": ["Internal Echo는 고객 대응팀과 코어 제품팀 사이를 연결합니다. 기능 개발과 코드 검토 외에도 영업 활용 사례, 현장 자문, 센서 데이터 설계 검토가 일정에 함께 등장합니다."],
+      "title": "Internal Echo의 하루",
+      "rows": [
+        ["10:30 AM", "출근·아침"],
+        ["11:00 AM", "이메일·Slack·PR 검토"],
+        ["11:30 AM", "신규 과제 사업성 준비"],
+        ["01:00 PM", "Foundry Roadshow 학습 점심"],
+        ["01:30 PM", "여러 현장팀용 기능 개발"],
+        ["03:30 PM", "모델링 기술 리드와 학습"],
+        ["04:00 PM", "달리기"],
+        ["05:00 PM", "미국 영업팀 활용 사례 탐색"],
+        ["05:30 PM", "고객 대응팀 자문"],
+        ["06:00 PM", "팀 스탠드업"],
+        ["06:15 PM", "센서 데이터 수집 설계 검토"]
+      ]
+    }
+  ]
+}

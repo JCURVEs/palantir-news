@@ -71,6 +71,15 @@ def test_radar_only_selects_recent_unanalyzed_posts():
     )] == ["recent"]
 
 
+def test_first_rewrite_batch_excludes_new_and_current_articles():
+    old = article("old", "2022-01-01T00:00:00Z", "complete")
+    old["analysis_version"] = cli.ANALYSIS_VERSION - 1
+    current = article("current", "2026-01-01T00:00:00Z", "complete")
+    new = article("new", datetime.now(timezone.utc).isoformat())
+    records = {row["id"]: row for row in (new, current, old)}
+    assert [row["id"] for row in cli.select_pending(records, 5, rewrite_only=True)] == ["old"]
+
+
 def test_select_pending_works_from_newest_historical_post():
     records = {
         "2024": article("2024", "2024-05-01T00:00:00Z"),

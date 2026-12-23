@@ -118,6 +118,17 @@ def test_normalize_url_and_article_id():
     assert article_id_from_url(url) == "90b0a848dd3d"
 
 
+def test_article_collector_keeps_process_and_metric_structure():
+    html = '''<script type="application/ld+json">{"headline":"Rollout", "datePublished":"2026-01-01T00:00:00Z"}</script>
+    <article><h4>Rollout steps</h4><ol><li>Prepare data</li><li>Map objects</li><li>Validate results</li></ol>
+    <h4>Latency</h4><table><tr><th>Mode</th><th>ms</th></tr><tr><td>Before</td><td>20</td></tr>
+    <tr><td>After</td><td>10</td></tr></table></article>'''
+    item = parse_article_html('https://blog.palantir.com/rollout-abcdef123456', html)
+    assert item['source_headings'] == ['Rollout steps', 'Latency']
+    assert [block['kind'] for block in item['source_structures']] == ['steps', 'table']
+    assert len(item['source_structures'][0]['rows']) == 3
+
+
 def test_parse_medium_json_uses_first_publication_timestamp():
     raw = "]) }while(1);</x>".replace(" ", "") + """{
       "payload":{"value":{

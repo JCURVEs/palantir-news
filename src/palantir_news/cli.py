@@ -58,6 +58,7 @@ def save_index(path: Path, records: dict[str, dict[str, Any]]) -> None:
     for item in ordered:
         public_item = dict(item)
         public_item.pop("body", None)
+        public_item.pop("source_structures", None)
         public_records.append(public_item)
     text = "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in public_records)
     path.write_text(text, encoding="utf-8")
@@ -100,6 +101,7 @@ def prefetch_source_bodies(records: dict[str, dict[str, Any]], root: Path, worke
                     "body": fetched["body"],
                     "source_headings": fetched.get("source_headings", []),
                     "related_links": fetched.get("related_links", []),
+                    "source_structures": fetched.get("source_structures", []),
                 }
                 path = source_cache_path(root, item["id"])
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -242,6 +244,7 @@ def enrich_linked_media(
 def select_pending(
     records: dict[str, dict[str, Any]], limit: int, feed_ids: set[str] | None = None,
     recent_only: bool = False,
+    rewrite_only: bool = False,
 ) -> list[dict[str, Any]]:
     pending = [
         item for item in records.values()
@@ -249,6 +252,8 @@ def select_pending(
         and (item.get("analysis_status") != "complete"
              or item.get("analysis_version", 0) < ANALYSIS_VERSION)
     ]
+    if rewrite_only:
+        pending = [item for item in pending if item.get("analysis_status") == "complete"]
     recent_cutoff = datetime.now(timezone.utc) - timedelta(days=7)
     if recent_only:
         pending = [item for item in pending if item.get("analysis_status") != "complete"
@@ -312,7 +317,15 @@ def analyze_pending(
             if not source and cache_root:
                 source = load_source_cache(cache_root, article)
             if source:
+                if "source_structures" not in source:
+                    try:
+                        refreshed = fetch_article(article["url"], build_session())
+                        if has_readable_body(refreshed.get("body", "")):
+                            source = refreshed
+                    except Exception as exc:
+                        print(f"::warning::Source structure refresh unavailable: {type(exc).__name__}")
                 article["body"] = source["body"]
+                article["source_structures"] = source.get("source_structures", [])
                 article["source_headings"] = source["source_headings"]
                 if source.get("related_links"):
                     article["related_links"] = source["related_links"]
@@ -320,6 +333,7 @@ def analyze_pending(
                 try:
                     fetched = fetch_article(article["url"], build_session())
                     article["body"] = fetched["body"]
+                    article["source_structures"] = fetched.get("source_structures", [])
                     article["source_headings"] = fetched.get("source_headings", [])
                     if not article.get("inline_images"):
                         article["inline_images"] = fetched.get("inline_images", [])
@@ -343,6 +357,7 @@ def analyze_pending(
             print(f"::warning::Analysis failed for {article['id']}: {article['analysis_error']}")
         finally:
             article.pop("body", None)
+            article.pop("source_structures", None)
             save_index(index_path, records)
         if rate_limited:
             print(f"::warning::Groq rate limit reached after {number - 1} articles; remaining posts will retry on the next run")
@@ -357,6 +372,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--analysis-limit", type=int, default=0, help="Maximum pending posts to analyze; 0 means all")
     parser.add_argument("--recent-only", action="store_true", help="Analyze only newly published posts from the last seven days")
+    parser.add_argument("--rewrite-only", action="store_true", help="Rewrite only previously published articles with an older analysis version")
     parser.add_argument("--analysis-pause-seconds", type=float, default=0, help="Pause between analysis requests")
     parser.add_argument("--article-id", help="Analyze one existing article ID, including a previously completed post")
     parser.add_argument("--collect-only", action="store_true")
@@ -443,7 +459,7 @@ def main() -> int:
             raise SystemExit(f"Article not found in index: {args.article_id}")
         pending = [records[args.article_id]]
     else:
-        pending = select_pending(records, args.analysis_limit, set(feed_bodies) | cache_ids, args.recent_only)
+        pending = select_pending(records, args.analysis_limit, set(feed_bodies) | cache_ids, args.recent_only, args.rewrite_only)
 
     if args.linked_media_limit > 0:
         enriched, media_failures = enrich_linked_media(records, index_path, feed_bodies, root, args.linked_media_limit, args.article_id)

@@ -14,6 +14,7 @@ import requests
 from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+from .evidence import extract_structures
 
 
 SITEMAP_URL = "https://blog.palantir.com/sitemap/sitemap.xml"
@@ -139,8 +140,9 @@ def parse_publication_feed(xml_content: bytes | str) -> list[dict[str, Any]]:
             "modified_at": "", "author": _clean_text(item.findtext("{http://purl.org/dc/elements/1.1/}creator") or "Palantir"),
             "image_url": cover, "inline_images": _html_inline_images(soup, cover),
             "related_links": official_links_from_html(soup),
-            "source_headings": [_clean_text(node.get_text(" ", strip=True)) for node in soup.find_all(["h2", "h3"])],
+            "source_headings": [_clean_text(node.get_text(" ", strip=True)) for node in soup.find_all(["h2", "h3", "h4"])],
             "body": body, "analysis": None, "analysis_status": "pending",
+            "source_structures": extract_structures(soup),
         })
         seen.add(article_id)
     return articles
@@ -249,9 +251,10 @@ def parse_article_html(url: str, html: str) -> dict[str, Any]:
         "related_links": official_links_from_html(article) if article else [],
         "source_headings": [
             _clean_text(node.get_text(" ", strip=True))
-            for node in article.find_all(["h2", "h3"])
+            for node in article.find_all(["h2", "h3", "h4"])
         ] if article else [],
         "body": body,
+        "source_structures": extract_structures(article) if article else [],
         "analysis": None,
         "analysis_status": "pending",
     }
@@ -268,14 +271,14 @@ def parse_medium_json(url: str, raw: str) -> dict[str, Any]:
     body_model = content.get("bodyModel") or {}
     paragraphs = body_model.get("paragraphs") or []
     body = "\n\n".join(
-        ("## " if item.get("type") == 3 else "") + text
+        ("## " if item.get("type") in {3, 13} else "") + text
         for item in paragraphs
         if (text := _clean_text(str(item.get("text", ""))))
     )
     source_headings = [
         _clean_text(str(item.get("text", "")))
         for item in paragraphs
-        if item.get("type") == 3 and item.get("text")
+        if item.get("type") in {3, 13} and item.get("text")
     ]
     virtuals = value.get("virtuals") or {}
     preview = virtuals.get("previewImage") or {}
@@ -394,9 +397,10 @@ def fetch_feed_bodies(
                     "body": body,
                     "source_headings": [
                         _clean_text(heading.get_text(" ", strip=True))
-                        for heading in soup.find_all(["h2", "h3"])
+                        for heading in soup.find_all(["h2", "h3", "h4"])
                     ],
                     "related_links": official_links_from_html(soup),
+                    "source_structures": extract_structures(soup),
                 }
     return articles
 

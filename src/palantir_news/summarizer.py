@@ -8,10 +8,11 @@ import re
 from typing import Any
 
 from openai import OpenAI
+from .evidence import source_schedules, validate_evidence
 
 
 DEFAULT_MODEL = "qwen/qwen3.8-27b"
-ANALYSIS_VERSION = 4
+ANALYSIS_VERSION = 6
 CATEGORIES = (
     "AI/에이전트",
     "데이터 플랫폼",
@@ -86,6 +87,7 @@ def validate_analysis(article: dict[str, Any], result: dict[str, Any]) -> None:
         raise ValueError("Key points must contain 2-5 substantive Korean facts")
     newsletter = result.get("newsletter")
     if newsletter is not None:
+        validate_evidence(article, newsletter)
         visible_text.append(json.dumps(newsletter, ensure_ascii=False))
         if not isinstance(newsletter, dict) or len(str(newsletter.get("dek", "")).strip()) < 20:
             raise ValueError("Newsletter is missing its subtitle")
@@ -163,11 +165,19 @@ def build_prompt(article: dict[str, Any]) -> str:
 - 노란색 문장과 겹치지 않는 제품명·기술명·구현 개념 3~6개를 bold_terms로 고른다. 도입·본문·마무리에 실제 등장하는 짧은 표현을 글자 하나 바꾸지 말고 복사하라. 너무 일반적인 단어는 피하라.
 - Palantir 글이 인터뷰가 아니면 문답, 직접 인용, 가상의 인물을 만들지 마라. 글을 길게 번역하거나 베끼지 말고 독자적인 한국어 해설로 재구성하라.
 - 이미지의 내용을 보지 못했으므로 이미지를 해석하지 마라. source_heading은 아래 제공된 소제목과 정확히 일치할 때만 넣어라.
+- 핵심 일정·단계·역할 비교·수치·조건은 문단으로 뭉개거나 생략하지 말고 해당 설명 절의 evidence에 표 또는 타임라인으로 담아라. 장식용 도표나 근거 없는 점수·차트는 만들지 마라.
+- 아래 '보존할 일정'이 있으면 각 schedule의 모든 시간과 업무를 빠짐없이 같은 순서로 timeline에 담아라. 여러 역할의 일정을 합치지 말고 각각 source_id를 연결하라. 첫 열은 제공된 time을 그대로 쓰고, 업무는 짧은 한국어로 재서술하라. 사례 시간표를 전사 표준 근무표로 일반화하지 마라.
+- 시간표가 아닌 비교·수치 표는 table 또는 comparison으로 만들고 source_excerpt에 각 표를 뒷받침하는 실제 본문 구절을 정확히 복사하라. 날짜·단위·실측/계획 구분과 중요한 제한 조건을 보존하라. 표가 불필요하면 evidence는 빈 배열로 둔다.
+- evidence 항목의 형식은 kind, title, columns(2~4개 문자열), rows(열 수와 같은 문자열 배열들), note다. timeline에는 source_id를, table/comparison에는 source_excerpt를 추가한다. 열 제목은 실제 비교 기준으로 쓰고 근거에 없는 수치를 계산하거나 만들지 마라.
+- 다음 규칙은 모든 신규 글과 과거 글 재작성에 동일하게 적용한다. 일정·마일스톤은 timeline, 순서가 있는 구현/운영 절차는 steps, 역할/제품/선택지의 차이는 comparison, 성과·수치·조건·제약은 table로 표현한다. 관련 설명 바로 아래에 배치하고 도표를 맨 끝에 몰아넣지 마라.
+- 아래 '보존할 구조 자료'는 source_id로 연결하여 각각 빠짐없이 표로 담는다. table은 행과 수치·단위를 보존하고, steps는 모든 단계와 순서를 보존한다. 구조 자료에 없는 다른 표는 source_excerpt로 증명한다. 구조 자료가 없는 단순 소식은 문단만으로 충분하며 표나 수치를 만들어 넣지 않는다.
 
 제목: {article.get('title', '')}
 발행일: {article.get('published_at', '')}
 Palantir 소개 문구: {article.get('description', '')}
 글의 소제목: {json.dumps(article.get('source_headings') or [], ensure_ascii=False)}
+보존할 일정 (본문이 잘려도 반드시 유지): {json.dumps(source_schedules(article), ensure_ascii=False)}
+보존할 구조 자료 (본문이 잘려도 반드시 유지): {json.dumps(article.get('source_structures') or [], ensure_ascii=False)}
 Palantir 블로그 내용:
 {body}
 
@@ -181,7 +191,7 @@ JSON 객체 하나만 반환하라:
     "highlights": ["도입이나 본문에서 그대로 복사한 핵심 문장 1", "본문에서 그대로 복사한 핵심 문장 2"],
     "bold_terms": ["하이라이트 문장 밖에 있는 실제 제품명 또는 기술 용어 1", "핵심 구현 용어 2", "중요한 수치나 개념 3"],
     "sections": [
-      {{"heading": "내용이 드러나는 구체적 소제목", "source_heading": "제공된 소제목과 일치하는 값 또는 빈 문자열", "paragraphs": ["Palantir 발표에 근거한 2~3문장", "작동 방식이나 사례를 풀어주는 2~3문장"]}}
+      {{"heading": "내용이 드러나는 구체적 소제목", "source_heading": "제공된 소제목과 일치하는 값 또는 빈 문자열", "paragraphs": ["Palantir 발표에 근거한 2~3문장", "작동 방식이나 사례를 풀어주는 2~3문장"], "evidence": []}}
     ],
     "closing": "확인된 의미와 남은 한계를 구분하는 2~3문장",
     "insight": "이 글만의 결론을 구체적으로 담은 25~60자의 한 문장 소제목"
@@ -204,7 +214,7 @@ def summarize(article: dict[str, Any], api_key: str | None = None, model: str | 
         messages=[{"role": "user", "content": build_prompt(article)}],
         response_format={"type": "json_object"},
         temperature=0.2,
-        max_tokens=3500,
+        max_tokens=6500,
     )
     result = json.loads(response.choices[0].message.content or "{}")
     required = {"title_ko", "summary", "newsletter", "easy_explainer", "category", "importance"}

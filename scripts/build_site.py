@@ -62,6 +62,25 @@ def article_page(article: dict, template: str, site_url: str) -> str:
     body = rendered.split("\n\n", 4)[-1]
     body = body.split("**출처:**", 1)[0]
     content = safe_content(body)
+    for table in content.find_all("table"):
+        table["class"] = "evidence-table"
+        region = content.new_tag("div", attrs={"class": "evidence-scroll", "tabindex": "0", "role": "region"})
+        preceding = table.find_previous_sibling("p")
+        label = preceding.get_text(" ", strip=True) if preceding else "주요 근거 표"
+        region["aria-label"] = label
+        caption = content.new_tag("caption")
+        caption.string = label
+        table.insert(0, caption)
+        if preceding and preceding.find("strong") and preceding.get_text(" ", strip=True) == label:
+            preceding.decompose()
+        for heading in table.select("thead th"):
+            heading["scope"] = "col"
+        for row in table.select("tbody tr"):
+            heading = row.find("td")
+            if heading:
+                heading.name = "th"
+                heading["scope"] = "row"
+        table.wrap(region)
     for link in content.find_all("a", href=True):
         url = urlsplit(link["href"])
         if url.scheme == "https" and url.hostname == "videos.ctfassets.net" and url.path.startswith("/xrfr7uokpv1b/"):

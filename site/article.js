@@ -244,6 +244,37 @@ function renderNewsletter(content, article, newsletter) {
         appendProductMedia(block, [matchingProduct[productIndex++]]);
       }
     }
+    for (const evidence of section.evidence || []) {
+      const table = el('table', 'evidence-table');
+      table.append(el('caption', '', evidence.title));
+      const head = el('thead');
+      const header = el('tr');
+      for (const label of evidence.columns || []) {
+        const cell = el('th', '', label);
+        cell.scope = 'col';
+        header.append(cell);
+      }
+      head.append(header);
+      table.append(head);
+      const body = el('tbody');
+      for (const row of evidence.rows || []) {
+        const line = el('tr');
+        row.forEach((value, index) => {
+          const cell = el(index === 0 ? 'th' : 'td', '', value);
+          if (index === 0) cell.scope = 'row';
+          line.append(cell);
+        });
+        body.append(line);
+      }
+      table.append(body);
+      const scroll = el('div', 'evidence-scroll');
+      scroll.tabIndex = 0;
+      scroll.setAttribute('role', 'region');
+      scroll.setAttribute('aria-label', evidence.title);
+      scroll.append(table);
+      block.append(scroll);
+      if (evidence.note) block.append(el('p', 'evidence-note', evidence.note));
+    }
     content.append(block);
   }
 

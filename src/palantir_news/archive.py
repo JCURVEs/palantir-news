@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
+from .evidence import render_evidence
 
 
 def archive_path(root: Path, published_at: str) -> Path:
@@ -165,6 +166,8 @@ def render_article(article: dict[str, Any], collected_on: str) -> str:
                 elif product_index < len(matched_product):
                     _append_product_media(lines, [matched_product[product_index]])
                     product_index += 1
+            for block in section.get("evidence") or []:
+                lines.extend(render_evidence(block))
         closing = newsletter["closing"]
         if isinstance(closing, list):
             closing = " ".join(part for part in closing if isinstance(part, str))
