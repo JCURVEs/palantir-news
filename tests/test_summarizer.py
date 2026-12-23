@@ -30,7 +30,9 @@ def test_summarize_repairs_only_rejected_insight_once(monkeypatch):
     actual = summarizer.summarize({"body": "Short source."}, api_key="test-key")
     assert len(calls) == 2
     assert actual["newsletter"]["insight"] == fixed
-    assert actual["newsletter"]["sections"] == result["newsletter"]["sections"]
+    assert actual["newsletter"]["sections"] == [
+        {**section, "source_heading": ""} for section in result["newsletter"]["sections"]
+    ]
     assert calls[1]["max_tokens"] == 250
 
 
